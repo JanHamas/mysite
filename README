@@ -1,0 +1,645 @@
+# ============================================================================
+# DJANGO CELERY BEAT SCHEDULER - COMPLETE PROJECT
+# ============================================================================
+# This project demonstrates how to integrate Celery Beat with Django for
+# scheduling tasks dynamically based on user input from a frontend form.
+# ============================================================================
+
+# ============================================================================
+# 1. REQUIREMENTS.TXT
+# ============================================================================
+"""
+Django>=4.2.0
+celery>=5.3.0
+django-celery-beat>=2.5.0
+redis>=4.5.0
+python-crontab>=3.0.0
+"""
+
+# ============================================================================
+# 2. SETTINGS.PY - Django Configuration
+# ============================================================================
+"""
+Add to your Django settings.py file:
+"""
+
+# Celery Configuration
+CELERY_BROKER_URL = 'redis://localhost:6379/0'  # Redis as message broker
+CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'  # Store results in Redis
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'UTC'  # Change to your timezone
+CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+
+# Add to INSTALLED_APPS
+INSTALLED_APPS = [
+    # ... other apps
+    'django_celery_beat',  # Required for dynamic scheduling
+    'your_app_name',  # Your app
+]
+
+# ============================================================================
+# 3. CELERY.PY - Celery Configuration
+# ============================================================================
+"""
+Create this file in your project root (same level as settings.py)
+Path: project_name/celery.py
+"""
+
+import os
+from celery import Celery
+
+# Set default Django settings module
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'project_name.settings')
+
+# Create Celery app
+app = Celery('project_name')
+
+# Load configuration from Django settings with CELERY_ prefix
+app.config_from_object('django.conf:settings', namespace='CELERY')
+
+# Auto-discover tasks in all installed apps
+app.autodiscover_tasks()
+
+@app.task(bind=True)
+def debug_task(self):
+    """Debug task to test Celery is working"""
+    print(f'Request: {self.request!r}')
+
+# ============================================================================
+# 4. __INIT__.PY - Initialize Celery with Django
+# ============================================================================
+"""
+Add to your project's __init__.py (same level as settings.py)
+Path: project_name/__init__.py
+"""
+
+from .celery import app as celery_app
+
+__all__ = ('celery_app',)
+
+# ============================================================================
+# 5. MODELS.PY - Database Models
+# ============================================================================
+"""
+Path: your_app/models.py
+"""
+
+from django.db import models
+from django.contrib.postgres.fields import ArrayField
+from django.core.exceptions import ValidationError
+
+class ScraperSchedule(models.Model):
+    """
+    Model to store scraper scheduling configuration from frontend form
+    """
+    
+    SCHEDULE_TYPES = [
+        ('daily', 'Daily at specific times'),
+        ('weekly', 'Weekly on specific days'),
+        ('monthly', 'Monthly on specific dates'),
+        ('custom', 'Custom interval'),
+    ]
+    
+    INTERVAL_UNITS = [
+        ('minutes', 'Minutes'),
+        ('hours', 'Hours'),
+        ('days', 'Days'),
+    ]
+    
+    # Basic Information
+    name = models.CharField(max_length=255, help_text="Schedule name for identification")
+    is_active = models.BooleanField(default=True, help_text="Enable/disable this schedule")
+    
+    # Schedule Configuration
+    schedule_type = models.CharField(
+        max_length=20, 
+        choices=SCHEDULE_TYPES,
+        help_text="Type of schedule (daily, weekly, monthly, custom)"
+    )
+    
+    # Time Configuration (for daily/weekly/monthly)
+    run_times = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of times to run (e.g., ['09:00', '14:30'])"
+    )
+    
+    # Weekly Configuration
+    days_of_week = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of days for weekly schedule (e.g., ['monday', 'wednesday'])"
+    )
+    
+    # Monthly Configuration
+    monthly_dates = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of dates for monthly schedule (e.g., [1, 15, 30])"
+    )
+    
+    # Custom Interval Configuration
+    interval_value = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text="Interval value for custom schedules"
+    )
+    interval_unit = models.CharField(
+        max_length=20,
+        choices=INTERVAL_UNITS,
+        blank=True,
+        help_text="Unit for interval (minutes, hours, days)"
+    )
+    
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    last_run = models.DateTimeField(null=True, blank=True)
+    
+    # Link to Celery Beat Schedule
+    celery_schedule_id = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text="Reference to django_celery_beat PeriodicTask ID"
+    )
+    
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "Scraper Schedule"
+        verbose_name_plural = "Scraper Schedules"
+    
+    def __str__(self):
+        return f"{self.name} ({self.schedule_type})"
+    
+    def clean(self):
+        """Validate schedule configuration"""
+        if self.schedule_type == 'weekly' and not self.days_of_week:
+            raise ValidationError("Weekly schedule requires at least one day selected")
+        
+        if self.schedule_type == 'monthly' and not self.monthly_dates:
+            raise ValidationError("Monthly schedule requires at least one date selected")
+        
+        if self.schedule_type == 'custom':
+            if not self.interval_value or self.interval_value <= 0:
+                raise ValidationError("Custom schedule requires a valid interval value")
+
+# ============================================================================
+# 6. TASKS.PY - Celery Tasks
+# ============================================================================
+"""
+Path: your_app/tasks.py
+Define your actual scraping/processing tasks here
+"""
+
+from celery import shared_task
+from django.utils import timezone
+import logging
+
+logger = logging.getLogger(__name__)
+
+@shared_task(name='scraper_task')
+def scraper_task(schedule_id, schedule_name):
+    """
+    Main scraping task that gets executed by Celery Beat
+    
+    Args:
+        schedule_id: ID of the ScraperSchedule model
+        schedule_name: Name of the schedule for logging
+    
+    Returns:
+        dict: Results of the scraping operation
+    """
+    logger.info(f"Starting scraper task for schedule: {schedule_name} (ID: {schedule_id})")
+    
+    try:
+        # YOUR SCRAPING LOGIC HERE
+        # Example: scrape_website(), process_data(), etc.
+        
+        # Update last run time
+        from .models import ScraperSchedule
+        schedule = ScraperSchedule.objects.get(id=schedule_id)
+        schedule.last_run = timezone.now()
+        schedule.save()
+        
+        logger.info(f"Successfully completed scraper task for: {schedule_name}")
+        
+        return {
+            'status': 'success',
+            'schedule_id': schedule_id,
+            'schedule_name': schedule_name,
+            'completed_at': timezone.now().isoformat()
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in scraper task {schedule_name}: {str(e)}")
+        return {
+            'status': 'error',
+            'schedule_id': schedule_id,
+            'error': str(e)
+        }
+
+@shared_task
+def test_task():
+    """Simple test task to verify Celery is working"""
+    logger.info("Test task executed successfully!")
+    return "Test task completed"
+
+# ============================================================================
+# 7. UTILS.PY - Schedule Management Utilities
+# ============================================================================
+"""
+Path: your_app/utils.py
+Helper functions to create/update/delete Celery Beat schedules
+"""
+
+from django_celery_beat.models import PeriodicTask, CrontabSchedule, IntervalSchedule
+from django.utils import timezone
+import json
+import logging
+
+logger = logging.getLogger(__name__)
+
+class ScheduleManager:
+    """Manages Celery Beat periodic tasks based on ScraperSchedule configuration"""
+    
+    @staticmethod
+    def create_schedule(scraper_schedule):
+        """
+        Create a Celery Beat periodic task from ScraperSchedule model
+        
+        Args:
+            scraper_schedule: ScraperSchedule model instance
+            
+        Returns:
+            PeriodicTask instance
+        """
+        schedule_type = scraper_schedule.schedule_type
+        
+        # Delete existing schedule if it exists
+        if scraper_schedule.celery_schedule_id:
+            ScheduleManager.delete_schedule(scraper_schedule.celery_schedule_id)
+        
+        # Create schedule based on type
+        if schedule_type == 'daily':
+            return ScheduleManager._create_daily_schedule(scraper_schedule)
+        elif schedule_type == 'weekly':
+            return ScheduleManager._create_weekly_schedule(scraper_schedule)
+        elif schedule_type == 'monthly':
+            return ScheduleManager._create_monthly_schedule(scraper_schedule)
+        elif schedule_type == 'custom':
+            return ScheduleManager._create_custom_schedule(scraper_schedule)
+    
+    @staticmethod
+    def _create_daily_schedule(scraper_schedule):
+        """Create daily schedule for multiple times"""
+        tasks = []
+        
+        for time in scraper_schedule.run_times:
+            hour, minute = time.split(':')
+            
+            # Create crontab schedule (every day at specific time)
+            crontab, _ = CrontabSchedule.objects.get_or_create(
+                minute=minute,
+                hour=hour,
+                day_of_week='*',
+                day_of_month='*',
+                month_of_year='*',
+            )
+            
+            # Create periodic task
+            task = PeriodicTask.objects.create(
+                crontab=crontab,
+                name=f"{scraper_schedule.name}_daily_{time}",
+                task='scraper_task',
+                args=json.dumps([scraper_schedule.id, scraper_schedule.name]),
+                enabled=scraper_schedule.is_active,
+            )
+            tasks.append(task)
+        
+        # Store first task ID as reference
+        if tasks:
+            scraper_schedule.celery_schedule_id = tasks[0].id
+            scraper_schedule.save()
+        
+        logger.info(f"Created {len(tasks)} daily schedules for: {scraper_schedule.name}")
+        return tasks[0] if tasks else None
+    
+    @staticmethod
+    def _create_weekly_schedule(scraper_schedule):
+        """Create weekly schedule for specific days and times"""
+        tasks = []
+        
+        # Convert day names to crontab format (0=Sunday, 1=Monday, etc.)
+        day_mapping = {
+            'sunday': '0', 'monday': '1', 'tuesday': '2',
+            'wednesday': '3', 'thursday': '4', 'friday': '5', 'saturday': '6'
+        }
+        
+        days = ','.join([day_mapping[day] for day in scraper_schedule.days_of_week])
+        
+        for time in scraper_schedule.run_times:
+            hour, minute = time.split(':')
+            
+            # Create crontab schedule
+            crontab, _ = CrontabSchedule.objects.get_or_create(
+                minute=minute,
+                hour=hour,
+                day_of_week=days,
+                day_of_month='*',
+                month_of_year='*',
+            )
+            
+            task = PeriodicTask.objects.create(
+                crontab=crontab,
+                name=f"{scraper_schedule.name}_weekly_{time}",
+                task='scraper_task',
+                args=json.dumps([scraper_schedule.id, scraper_schedule.name]),
+                enabled=scraper_schedule.is_active,
+            )
+            tasks.append(task)
+        
+        if tasks:
+            scraper_schedule.celery_schedule_id = tasks[0].id
+            scraper_schedule.save()
+        
+        logger.info(f"Created {len(tasks)} weekly schedules for: {scraper_schedule.name}")
+        return tasks[0] if tasks else None
+    
+    @staticmethod
+    def _create_monthly_schedule(scraper_schedule):
+        """Create monthly schedule for specific dates and times"""
+        tasks = []
+        
+        dates = ','.join([str(d) for d in scraper_schedule.monthly_dates])
+        
+        for time in scraper_schedule.run_times:
+            hour, minute = time.split(':')
+            
+            crontab, _ = CrontabSchedule.objects.get_or_create(
+                minute=minute,
+                hour=hour,
+                day_of_week='*',
+                day_of_month=dates,
+                month_of_year='*',
+            )
+            
+            task = PeriodicTask.objects.create(
+                crontab=crontab,
+                name=f"{scraper_schedule.name}_monthly_{time}",
+                task='scraper_task',
+                args=json.dumps([scraper_schedule.id, scraper_schedule.name]),
+                enabled=scraper_schedule.is_active,
+            )
+            tasks.append(task)
+        
+        if tasks:
+            scraper_schedule.celery_schedule_id = tasks[0].id
+            scraper_schedule.save()
+        
+        logger.info(f"Created {len(tasks)} monthly schedules for: {scraper_schedule.name}")
+        return tasks[0] if tasks else None
+    
+    @staticmethod
+    def _create_custom_schedule(scraper_schedule):
+        """Create custom interval schedule"""
+        # Create interval schedule
+        interval, _ = IntervalSchedule.objects.get_or_create(
+            every=scraper_schedule.interval_value,
+            period=scraper_schedule.interval_unit,
+        )
+        
+        task = PeriodicTask.objects.create(
+            interval=interval,
+            name=f"{scraper_schedule.name}_custom",
+            task='scraper_task',
+            args=json.dumps([scraper_schedule.id, scraper_schedule.name]),
+            enabled=scraper_schedule.is_active,
+        )
+        
+        scraper_schedule.celery_schedule_id = task.id
+        scraper_schedule.save()
+        
+        logger.info(f"Created custom schedule for: {scraper_schedule.name}")
+        return task
+    
+    @staticmethod
+    def delete_schedule(task_id):
+        """Delete a periodic task by ID"""
+        try:
+            task = PeriodicTask.objects.get(id=task_id)
+            task.delete()
+            logger.info(f"Deleted schedule with ID: {task_id}")
+        except PeriodicTask.DoesNotExist:
+            logger.warning(f"Task with ID {task_id} not found")
+    
+    @staticmethod
+    def update_schedule(scraper_schedule):
+        """Update existing schedule"""
+        # Delete old and create new
+        if scraper_schedule.celery_schedule_id:
+            ScheduleManager.delete_schedule(scraper_schedule.celery_schedule_id)
+        return ScheduleManager.create_schedule(scraper_schedule)
+
+# ============================================================================
+# 8. VIEWS.PY - Django Views to Handle Form Submission
+# ============================================================================
+"""
+Path: your_app/views.py
+"""
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
+from .models import ScraperSchedule
+from .utils import ScheduleManager
+import json
+
+def schedule_form_view(request):
+    """Render the scheduling form"""
+    return render(request, 'schedule_form.html')
+
+@require_http_methods(["POST"])
+def create_schedule(request):
+    """
+    Handle form submission to create a new schedule
+    
+    Expected POST data:
+    - time_schedule: 'daily', 'weekly', 'monthly', or 'custom'
+    - run_times[]: List of times (e.g., ['09:00', '14:30'])
+    - days[]: List of days (for weekly)
+    - monthly_dates[]: List of dates (for monthly)
+    - interval_value: Number (for custom)
+    - interval_unit: 'minutes', 'hours', or 'days' (for custom)
+    """
+    try:
+        # Get form data
+        schedule_type = request.POST.get('time_schedule')
+        
+        if not schedule_type:
+            messages.error(request, "Please select a schedule type")
+            return redirect('schedule_form')
+        
+        # Get run times (multiple values)
+        run_times = request.POST.getlist('run_times')
+        
+        # Create schedule instance
+        schedule = ScraperSchedule(
+            name=f"Scraper Schedule - {schedule_type}",
+            schedule_type=schedule_type,
+            run_times=run_times,
+        )
+        
+        # Handle weekly schedule
+        if schedule_type == 'weekly':
+            days = request.POST.getlist('days')
+            schedule.days_of_week = days
+        
+        # Handle monthly schedule
+        elif schedule_type == 'monthly':
+            dates = request.POST.getlist('monthly_dates')
+            schedule.monthly_dates = [int(d) for d in dates]
+        
+        # Handle custom interval
+        elif schedule_type == 'custom':
+            interval_value = request.POST.get('interval_value')
+            interval_unit = request.POST.get('interval_unit')
+            schedule.interval_value = int(interval_value)
+            schedule.interval_unit = interval_unit
+        
+        # Validate and save
+        schedule.full_clean()
+        schedule.save()
+        
+        # Create Celery Beat schedule
+        ScheduleManager.create_schedule(schedule)
+        
+        messages.success(request, f"Schedule created successfully! ID: {schedule.id}")
+        return redirect('schedule_list')
+        
+    except Exception as e:
+        messages.error(request, f"Error creating schedule: {str(e)}")
+        return redirect('schedule_form')
+
+def schedule_list_view(request):
+    """Display all schedules"""
+    schedules = ScraperSchedule.objects.all()
+    return render(request, 'schedule_list.html', {'schedules': schedules})
+
+@require_http_methods(["POST"])
+def toggle_schedule(request, schedule_id):
+    """Enable/disable a schedule"""
+    schedule = get_object_or_404(ScraperSchedule, id=schedule_id)
+    schedule.is_active = not schedule.is_active
+    schedule.save()
+    
+    # Update Celery task
+    if schedule.celery_schedule_id:
+        task = PeriodicTask.objects.get(id=schedule.celery_schedule_id)
+        task.enabled = schedule.is_active
+        task.save()
+    
+    return JsonResponse({'status': 'success', 'is_active': schedule.is_active})
+
+@require_http_methods(["POST"])
+def delete_schedule(request, schedule_id):
+    """Delete a schedule"""
+    schedule = get_object_or_404(ScraperSchedule, id=schedule_id)
+    
+    # Delete Celery task
+    if schedule.celery_schedule_id:
+        ScheduleManager.delete_schedule(schedule.celery_schedule_id)
+    
+    schedule.delete()
+    messages.success(request, "Schedule deleted successfully")
+    return redirect('schedule_list')
+
+# ============================================================================
+# 9. URLS.PY - URL Configuration
+# ============================================================================
+"""
+Path: your_app/urls.py
+"""
+
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('schedule/', views.schedule_form_view, name='schedule_form'),
+    path('schedule/create/', views.create_schedule, name='create_schedule'),
+    path('schedule/list/', views.schedule_list_view, name='schedule_list'),
+    path('schedule/<int:schedule_id>/toggle/', views.toggle_schedule, name='toggle_schedule'),
+    path('schedule/<int:schedule_id>/delete/', views.delete_schedule, name='delete_schedule'),
+]
+
+# ============================================================================
+# 10. HOW TO RUN THE PROJECT
+# ============================================================================
+"""
+INSTALLATION AND SETUP:
+
+1. Install dependencies:
+   pip install -r requirements.txt
+
+2. Install and start Redis:
+   # On Ubuntu/Debian:
+   sudo apt-get install redis-server
+   sudo systemctl start redis
+   
+   # On macOS:
+   brew install redis
+   brew services start redis
+
+3. Run Django migrations:
+   python manage.py makemigrations
+   python manage.py migrate
+
+4. Start Django development server:
+   python manage.py runserver
+
+5. Start Celery worker (in new terminal):
+   celery -A project_name worker -l info
+
+6. Start Celery Beat scheduler (in new terminal):
+   celery -A project_name beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+
+7. Access the application:
+   http://localhost:8000/schedule/
+
+TESTING:
+
+1. Test Celery is working:
+   python manage.py shell
+   >>> from your_app.tasks import test_task
+   >>> test_task.delay()
+
+2. Check Celery Beat schedules:
+   python manage.py shell
+   >>> from django_celery_beat.models import PeriodicTask
+   >>> PeriodicTask.objects.all()
+
+TROUBLESHOOTING:
+
+- If tasks don't run, check Redis is running: redis-cli ping
+- Check Celery worker logs for errors
+- Verify timezone settings match between Django and Celery
+- Ensure django_celery_beat is in INSTALLED_APPS
+"""
+
+
+
+# 1. Install dependencies
+pip install Django celery django-celery-beat redis
+
+# 2. Start Redis
+redis-server
+
+# 3. Run migrations
+python manage.py migrate
+
+# 4. Start services (3 terminals)
+python manage.py runserver                    # Terminal 1
+celery -A project_name worker -l info         # Terminal 2
+celery -A project_name beat -l info           # Terminal 3

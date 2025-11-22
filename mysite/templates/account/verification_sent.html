@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Verification Required - ScrapApply{% endblock %}
+
+{% block content %}
+<style>
+  .verification-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 20px 60px rgba(139, 92, 246, 0.15);
+  }
+  
+  .spin-animation {
+    animation: spin 3s linear infinite;
+  }
+  
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+</style>
+
+<div class="min-h-screen bg-gradient-to-br from-purple-50 via-white to-pink-100 flex items-center justify-center p-4">
+  <div class="max-w-lg w-full">
+    <div class="verification-card rounded-3xl p-8 text-center">
+      <!-- Animated Icon -->
+      <div class="w-24 h-24 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center mx-auto mb-6 relative">
+        <div class="absolute inset-0 border-4 border-purple-200 rounded-full spin-animation"></div>
+        <i class="fas fa-user-check text-white text-2xl relative z-10"></i>
+      </div>
+      
+      <!-- Header -->
+      <h1 class="text-4xl font-bold text-gray-900 mb-4">
+        Verification <span class="text-purple-600">Required</span>
+      </h1>
+      
+      <!-- Message -->
+      <div class="space-y-4 mb-8">
+        <p class="text-gray-600 text-lg leading-relaxed">
+          We've sent a verification email to your address. Please verify your email to continue using ScrapApply.
+        </p>
+        
+        <div class="bg-purple-50 rounded-xl p-4 border border-purple-200">
+          <div class="flex items-center justify-center gap-3">
+            <i class="fas fa-envelope text-purple-500"></i>
+            <p class="text-purple-800 font-semibold">Check your inbox</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Process Steps -->
+      <div class="bg-white rounded-2xl p-6 border border-gray-200 mb-8">
+        <h3 class="font-semibold text-gray-900 mb-4 text-lg">Verification Process</h3>
+        <div class="space-y-4">
+          <div class="flex items-center gap-4 p-3 bg-blue-50 rounded-xl">
+            <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+              <span class="text-white text-sm font-bold">1</span>
+            </div>
+            <div class="text-left">
+              <p class="font-medium text-blue-900">Check Your Email</p>
+              <p class="text-blue-700 text-sm">Look for an email from ScrapApply</p>
+            </div>
+          </div>
+          
+          <div class="flex items-center gap-4 p-3 bg-green-50 rounded-xl">
+            <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
+              <span class="text-white text-sm font-bold">2</span>
+            </div>
+            <div class="text-left">
+              <p class="font-medium text-green-900">Click Verify</p>
+              <p class="text-green-700 text-sm">Click the verification link in the email</p>
+            </div>
+          </div>
+          
+          <div class="flex items-center gap-4 p-3 bg-purple-50 rounded-xl">
+            <div class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center">
+              <span class="text-white text-sm font-bold">3</span>
+            </div>
+            <div class="text-left">
+              <p class="font-medium text-purple-900">Get Started</p>
+              <p class="text-purple-700 text-sm">Return to start using all features</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="space-y-3">
+        <a href="https://mail.google.com" target="_blank" class="block w-full bg-gradient-to-r from-purple-500 to-pink-500 text-black font-semibold py-3 px-6 rounded-xl hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+          <i class="fas fa-envelope-open-text mr-2"></i>
+          Open Email Client
+        </a>
+        
+        <div class="grid grid-cols-2 gap-3">
+          <form method="post" action="{% url 'account_email' %}">
+            {% csrf_token %}
+            <button type="submit" name="action_send" class="w-full border border-purple-500 text-purple-500 font-semibold py-3 px-4 rounded-xl hover:bg-purple-500 hover:text-white transition-all duration-300">
+              Resend Email
+            </button>
+          </form>
+          <a href="{% url 'account_login' %}" class="w-full border border-gray-300 text-gray-700 font-semibold py-3 px-4 rounded-xl hover:border-purple-500 hover:text-purple-500 transition-all duration-300 text-center block">
+            Sign In
+          </a>
+        </div>
+      </div>
+
+      <!-- Support Section -->
+      <div class="mt-8 pt-6 border-t border-gray-200">
+        <div class="space-y-3">
+          <p class="text-gray-500 text-sm">
+            Having trouble with verification?
+          </p>
+          <div class="flex gap-2">
+            <a href="mailto:support@scrapapply.com" class="flex-1 bg-gray-100 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-200 transition-all duration-300 text-center block">
+              Email Support
+            </a>
+            <a href="#" class="flex-1 bg-gray-100 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-200 transition-all duration-300 text-center block">
+              Help Center
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

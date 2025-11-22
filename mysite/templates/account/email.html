@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% load static %}
+{% load widget_tweaks %}
+
+{% block title %}Email Addresses - ScrapApply{% endblock %}
+
+{% block content %}
+<style>
+  .settings-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 20px 60px rgba(0, 127, 255, 0.15);
+  }
+  
+  .gradient-border {
+    position: relative;
+    background: linear-gradient(135deg, #007FFF, #01FF01);
+    padding: 2px;
+    border-radius: 20px;
+  }
+  
+  .email-pulse {
+    animation: emailPulse 2s ease-in-out infinite;
+  }
+  
+  @keyframes emailPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+</style>
+
+<div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 py-8">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-bold text-gray-900 mb-4">Email Management</h1>
+      <p class="text-xl text-gray-600 max-w-2xl mx-auto">
+        Manage your email addresses and communication preferences
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Sidebar Navigation -->
+      <div class="lg:col-span-1">
+        <div class="settings-card rounded-2xl p-6 sticky top-8">
+          <h3 class="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+            <i class="fas fa-user-cog text-[#007FFF]"></i>
+            Account Settings
+          </h3>
+          <nav class="space-y-2">
+            <a href="{% url 'account_email' %}" class="flex items-center gap-3 p-3 text-[#007FFF] bg-blue-50 rounded-xl transition-all duration-300">
+              <i class="fas fa-envelope w-5 text-center"></i>
+              <span class="font-semibold">Email Addresses</span>
+            </a>
+            <a href="{% url 'account_change_password' %}" class="flex items-center gap-3 p-3 text-gray-600 hover:text-[#007FFF] hover:bg-blue-50 rounded-xl transition-all duration-300">
+              <i class="fas fa-key w-5 text-center"></i>
+              <span>Change Password</span>
+            </a>
+            <a href="{% url 'home' %}" class="flex items-center gap-3 p-3 text-gray-600 hover:text-[#007FFF] hover:bg-blue-50 rounded-xl transition-all duration-300">
+              <i class="fas fa-home w-5 text-center"></i>
+              <span>Back to Home</span>
+            </a>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Main Content -->
+      <div class="lg:col-span-2">
+        <div class="gradient-border rounded-2xl">
+          <div class="settings-card rounded-2xl p-8">
+            <!-- Header -->
+            <div class="flex items-center gap-4 mb-8">
+              <div class="w-16 h-16 bg-gradient-to-r from-[#007FFF] to-[#01FF01] rounded-2xl flex items-center justify-center email-pulse">
+                <i class="fas fa-envelope text-white text-xl"></i>
+              </div>
+              <div>
+                <h2 class="text-2xl font-bold text-gray-900">Email Addresses</h2>
+                <p class="text-gray-600">Manage your email addresses and verification status</p>
+              </div>
+            </div>
+
+            <!-- Current Email Addresses -->
+            <div class="space-y-4 mb-8">
+              <h3 class="text-lg font-semibold text-gray-900 mb-4">Your Email Addresses</h3>
+              
+              {% if user.emailaddress_set.all %}
+                <form action="{% url 'account_email' %}" method="post" class="space-y-4">
+                  {% csrf_token %}
+                  
+                  {% for emailaddress in user.emailaddress_set.all %}
+                  <div class="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-2xl hover:border-[#007FFF] transition-all duration-300">
+                    <div class="flex items-center gap-4">
+                      <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center">
+                        <i class="fas fa-envelope text-blue-600"></i>
+                      </div>
+                      <div>
+                        <p class="font-semibold text-gray-900">{{ emailaddress.email }}</p>
+                        <div class="flex items-center gap-2 mt-1">
+                          {% if emailaddress.primary %}
+                            <span class="px-2 py-1 bg-green-100 text-green-800 text-xs font-medium rounded-full">
+                              <i class="fas fa-star mr-1"></i>Primary
+                            </span>
+                          {% endif %}
+                          {% if emailaddress.verified %}
+                            <span class="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full">
+                              <i class="fas fa-check mr-1"></i>Verified
+                            </span>
+                          {% else %}
+                            <span class="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs font-medium rounded-full">
+                              <i class="fas fa-clock mr-1"></i>Unverified
+                            </span>
+                          {% endif %}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-2">
+                      {% if not emailaddress.primary %}
+                        <button type="submit" name="action_primary" value="{{ emailaddress.email }}" 
+                                class="px-3 py-2 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors duration-200">
+                          Make Primary
+                        </button>
+                      {% endif %}
+                      
+                      {% if not emailaddress.verified %}
+                        <button type="submit" name="action_send" value="{{ emailaddress.email }}" 
+                                class="px-3 py-2 text-xs font-medium text-green-600 hover:text-green-800 transition-colors duration-200">
+                          Resend Verification
+                        </button>
+                      {% endif %}
+                      
+                      {% if not emailaddress.primary %}
+                        <button type="submit" name="action_remove" value="{{ emailaddress.email }}" 
+                                class="px-3 py-2 text-xs font-medium text-red-600 hover:text-red-800 transition-colors duration-200"
+                                onclick="return confirm('Are you sure you want to remove this email address?')">
+                          Remove
+                        </button>
+                      {% endif %}
+                    </div>
+                  </div>
+                  {% endfor %}
+                </form>
+              {% else %}
+                <div class="text-center py-8 bg-gray-50 rounded-2xl">
+                  <i class="fas fa-envelope-open-text text-gray-300 text-4xl mb-4"></i>
+                  <p class="text-gray-500">No email addresses added yet</p>
+                </div>
+              {% endif %}
+            </div>
+
+            <!-- Add Email Address Form -->
+            <div class="border-t border-gray-200 pt-8">
+              <h3 class="text-lg font-semibold text-gray-900 mb-4">Add Email Address</h3>
+              
+              <form method="post" action="{% url 'account_email' %}" class="space-y-6">
+                {% csrf_token %}
+                
+                {% if form.non_field_errors %}
+                  <div class="bg-red-50 border border-red-200 rounded-xl p-4">
+                    <div class="flex items-center gap-2 text-red-600">
+                      <i class="fas fa-exclamation-triangle"></i>
+                      {{ form.non_field_errors }}
+                    </div>
+                  </div>
+                {% endif %}
+
+                <!-- Email Field -->
+                <div class="input-group">
+                  <label class="block text-gray-700 text-sm font-semibold mb-3">New Email Address</label>
+                  <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                      <i class="fas fa-envelope text-gray-400"></i>
+                    </div>
+                    {% render_field form.email class="w-full pl-12 pr-4 py-4 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-300 placeholder-gray-400" placeholder="Enter new email address" %}
+                  </div>
+                  {% if form.email.errors %}
+                    <p class="text-sm text-red-600 mt-2 flex items-center gap-1">
+                      <i class="fas fa-exclamation-circle"></i>
+                      {{ form.email.errors.0 }}
+                    </p>
+                  {% endif %}
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex gap-4">
+                  <button type="submit" name="action_add" class="flex-1 bg-gradient-to-r from-[#007FFF] to-[#01FF01] text-white font-semibold py-4 px-6 rounded-2xl hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5">
+                    <i class="fas fa-plus mr-2"></i>
+                    Add Email Address
+                  </button>
+                  <a href="{% url 'home' %}" class="flex items-center justify-center px-6 border border-gray-300 text-gray-700 font-semibold rounded-2xl hover:border-[#007FFF] hover:text-[#007FFF] transition-all duration-300">
+                    Back to Home
+                  </a>
+                </div>
+              </form>
+            </div>
+
+            <!-- Email Preferences -->
+            <div class="mt-8 pt-6 border-t border-gray-200">
+              <h4 class="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                <i class="fas fa-bell text-purple-500"></i>
+                Email Preferences
+              </h4>
+              <div class="space-y-4">
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
+                  <div class="flex items-center gap-3">
+                    <i class="fas fa-newspaper text-blue-500"></i>
+                    <div>
+                      <p class="font-medium text-gray-900">Product Updates</p>
+                      <p class="text-gray-600 text-sm">Get notified about new features and improvements</p>
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" checked class="sr-only peer">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#007FFF]"></div>
+                  </label>
+                </div>
+                
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
+                  <div class="flex items-center gap-3">
+                    <i class="fas fa-chart-line text-green-500"></i>
+                    <div>
+                      <p class="font-medium text-gray-900">Usage Reports</p>
+                      <p class="text-gray-600 text-sm">Receive weekly automation performance reports</p>
+                    </div>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" checked class="sr-only peer">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#007FFF]"></div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Security Notice -->
+            <div class="mt-6 bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+              <div class="flex items-start gap-3">
+                <i class="fas fa-shield-alt text-yellow-500 mt-0.5"></i>
+                <div class="text-left">
+                  <p class="text-yellow-800 text-sm font-medium">Security Notice</p>
+                  <p class="text-yellow-700 text-xs mt-1">
+                    Your primary email address is used for account recovery and important notifications. 
+                    Make sure it's an email you have access to.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Add loading states to form submissions
+    const forms = document.querySelectorAll('form');
+    
+    forms.forEach(form => {
+      form.addEventListener('submit', function() {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        if (submitBtn) {
+          const originalText = submitBtn.innerHTML;
+          submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Processing...';
+          submitBtn.disabled = true;
+          
+          // Revert after 5 seconds if still on page
+          setTimeout(() => {
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+          }, 5000);
+        }
+      });
+    });
+    
+    // Toggle switch functionality
+    const toggles = document.querySelectorAll('input[type="checkbox"]');
+    toggles.forEach(toggle => {
+      toggle.addEventListener('change', function() {
+        const parentCard = this.closest('.bg-gray-50');
+        if (this.checked) {
+          parentCard.classList.add('border-[#007FFF]', 'bg-blue-50');
+        } else {
+          parentCard.classList.remove('border-[#007FFF]', 'bg-blue-50');
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}
+
+<!-- Override sections -->
+
+<!-- trusted section -->
+{% block trusted_section %}
+{% endblock %}
+
+<!-- CTA section -->
+{% block cta_section %}
+{% endblock %}
+
+<!-- Footer -->
+{% block footer %}
+{% endblock %}

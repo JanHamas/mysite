@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Confirm Email - ScrapApply{% endblock %}
+
+{% block content %}
+<style>
+  .confirmation-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 20px 60px rgba(0, 127, 255, 0.15);
+  }
+  
+  .gradient-border {
+    position: relative;
+    background: linear-gradient(135deg, #007FFF, #01FF01);
+    padding: 2px;
+    border-radius: 20px;
+  }
+  
+  .email-icon-pulse {
+    animation: emailPulse 2s ease-in-out infinite;
+  }
+  
+  @keyframes emailPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+</style>
+
+<div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 flex items-center justify-center p-4">
+  <div class="max-w-md w-full">
+    <div class="gradient-border rounded-2xl">
+      <div class="confirmation-card rounded-2xl p-8 text-center">
+        <!-- Email Icon -->
+        <div class="w-20 h-20 bg-gradient-to-r from-[#007FFF] to-[#01FF01] rounded-2xl flex items-center justify-center mx-auto mb-6 email-icon-pulse">
+          <i class="fas fa-envelope-open-text text-white text-2xl"></i>
+        </div>
+        
+        <!-- Header -->
+        <h1 class="text-3xl font-bold text-gray-900 mb-4">
+          Confirm Email
+        </h1>
+        
+        <!-- Message -->
+        <div class="space-y-4 mb-8">
+          <p class="text-gray-600 leading-relaxed">
+            Please confirm that this email address belongs to you.
+          </p>
+
+          
+          <p class="text-gray-500 text-sm">
+            Click the button below to verify this email address and activate your account.
+          </p>
+        </div>
+
+        <!-- Confirmation Form -->
+        <form method="post" class="space-y-4">
+          {% csrf_token %}
+          
+          {% if confirmation %}
+            <input type="hidden" name="email" value="{{ confirmation.email_address.email }}">
+          {% endif %}
+          
+          <!-- Confirm Button -->
+          <button type="submit" class="w-full bg-gradient-to-r from-[#007FFF] to-[#01FF01] text-black font-semibold py-4 px-6 rounded-2xl hover:shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 relative overflow-hidden group">
+            <span class="relative z-10">
+              <i class="fas fa-check-circle mr-2"></i>
+              Confirm Email Address
+            </span>
+            <div class="absolute inset-0 bg-gradient-to-r from-[#01FF01] to-[#007FFF] opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+          </button>
+        </form>
+
+        <!-- Security Notice -->
+        <div class="mt-6 bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+          <div class="flex items-start gap-3">
+            <i class="fas fa-shield-alt text-yellow-500 mt-0.5"></i>
+            <div class="text-left">
+              <p class="text-yellow-800 text-sm font-medium">Security Check</p>
+              <p class="text-yellow-700 text-xs mt-1">
+                This ensures that you have access to this email address and helps protect your account.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Help Section -->
+        <div class="mt-6 pt-6 border-t border-gray-200">
+          <div class="space-y-3">
+            <p class="text-gray-500 text-sm">Not your email address?</p>
+            <div class="flex gap-3">
+              <a href="{% url 'account_email' %}" class="flex-1 border border-gray-300 text-gray-600 font-medium py-2 px-3 rounded-lg hover:border-[#007FFF] hover:text-[#007FFF] transition-all duration-300 text-center text-xs">
+                <i class="fas fa-cog mr-1"></i>
+                Change Email
+              </a>
+              <a href="{% url 'account_login' %}" class="flex-1 border border-gray-300 text-gray-600 font-medium py-2 px-3 rounded-lg hover:border-[#01FF01] hover:text-[#01FF01] transition-all duration-300 text-center text-xs">
+                <i class="fas fa-sign-in-alt mr-1"></i>
+                Sign In
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Support -->
+        <div class="text-center mt-6">
+          <p class="text-gray-500 text-xs">
+            Need assistance?
+            <a href="mailto:support@scrapapply.com" class="text-[#007FFF] hover:text-[#01FF01] font-semibold transition-colors">
+              Contact Support
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const confirmButton = document.querySelector('button[type="submit"]');
+    const form = document.querySelector('form');
+    
+    if (confirmButton && form) {
+      form.addEventListener('submit', function() {
+        confirmButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Confirming...';
+        confirmButton.disabled = true;
+      });
+    }
+    
+    // Add some visual feedback
+    const card = document.querySelector('.confirmation-card');
+    
+    if (card) {
+      card.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-2px)';
+      });
+      
+      card.addEventListener('mouseleave', function() {
+        this.style.transform = 'translateY(0)';
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,239 @@
+ {% extends "base.html" %}
+{% load static %}
+
+{% block title %}Sign Out - ScrapApply{% endblock %}
+
+{% block content %}
+<style>
+  .logout-card {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 20px 60px rgba(0, 127, 255, 0.15);
+  }
+  
+  .gradient-border {
+    position: relative;
+    background: linear-gradient(135deg, #007FFF, #01FF01);
+    padding: 2px;
+    border-radius: 20px;
+  }
+  
+  .pulse-gentle {
+    animation: pulseGentle 2s ease-in-out infinite;
+  }
+  
+  @keyframes pulseGentle {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  
+  .float-slow {
+    animation: floatSlow 4s ease-in-out infinite;
+  }
+  
+  @keyframes floatSlow {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-8px); }
+  }
+</style>
+
+<div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 flex items-center justify-center p-4 relative overflow-hidden">
+  <!-- Background Elements -->
+  <div class="absolute inset-0 overflow-hidden">
+    <div class="absolute top-1/4 left-10 w-16 h-16 bg-[#007FFF] rounded-full opacity-10 float-slow"></div>
+    <div class="absolute top-1/3 right-20 w-12 h-12 bg-[#01FF01] rounded-full opacity-10 float-slow" style="animation-delay: 1s;"></div>
+    <div class="absolute bottom-1/4 left-1/4 w-10 h-10 bg-[#007FFF] rounded-full opacity-10 float-slow" style="animation-delay: 2s;"></div>
+    <div class="absolute bottom-20 right-10 w-14 h-14 bg-[#01FF01] rounded-full opacity-10 float-slow" style="animation-delay: 3s;"></div>
+  </div>
+
+  <div class="max-w-md w-full">
+    <div class="gradient-border rounded-2xl">
+      <div class="logout-card rounded-2xl p-8 text-center">
+        <!-- Header Icon -->
+        <div class="w-20 h-20 bg-gradient-to-r from-[#007FFF] to-[#01FF01] rounded-2xl flex items-center justify-center mx-auto mb-6 pulse-gentle">
+          <i class="fas fa-sign-out-alt text-white text-2xl"></i>
+        </div>
+        
+        <!-- Header -->
+        <h1 class="text-3xl font-bold text-gray-900 mb-4">
+          Sign Out
+        </h1>
+        
+        <!-- Message -->
+        <div class="space-y-4 mb-8">
+          <p class="text-gray-600 leading-relaxed">
+            Are you sure you want to sign out of your ScrapApply account?
+          </p>
+          
+          {% if user.is_authenticated %}
+          <div class="bg-blue-50 rounded-xl p-4 border border-blue-200">
+            <div class="flex items-center justify-center gap-3">
+              <div class="w-10 h-10 bg-gradient-to-r from-[#007FFF] to-[#01FF01] rounded-full flex items-center justify-center">
+                <i class="fas fa-user text-white text-sm"></i>
+              </div>
+              <div class="text-left">
+                <p class="text-blue-800 font-semibold">
+                  {% if user.get_full_name %}
+                    {{ user.get_full_name }}
+                  {% else %}
+                    {{ user.username }}
+                  {% endif %}
+                </p>
+                <p class="text-blue-600 text-sm">{{ user.email }}</p>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Stats Card -->
+        <div class="bg-gray-50 rounded-2xl p-6 mb-8">
+          <h4 class="font-semibold text-gray-900 mb-4 flex items-center justify-center gap-2">
+            <i class="fas fa-chart-line text-[#007FFF]"></i>
+            Account Overview
+          </h4>
+          <div class="grid grid-cols-2 gap-4 text-center">
+            <div>
+              <div class="text-2xl font-bold text-[#007FFF] mb-1">
+                {% if user.date_joined %}
+                  {{ user.date_joined|timesince }}
+                {% else %}
+                  New
+                {% endif %}
+              </div>
+              <div class="text-gray-600 text-xs">Account Age</div>
+            </div>
+            <div>
+              <div class="text-2xl font-bold text-[#01FF01] mb-1">Active</div>
+              <div class="text-gray-600 text-xs">Status</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Warning Notice -->
+        <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-8">
+          <div class="flex items-start gap-3">
+            <i class="fas fa-exclamation-triangle text-yellow-500 mt-0.5"></i>
+            <div class="text-left">
+              <p class="text-yellow-800 text-sm font-medium">You'll be signed out from:</p>
+              <ul class="text-yellow-700 text-xs mt-2 space-y-1">
+                <li class="flex items-center gap-2">
+                  <i class="fas fa-check text-xs"></i>
+                  This device and browser
+                </li>
+                <li class="flex items-center gap-2">
+                  <i class="fas fa-check text-xs"></i>
+                  All active ScrapApply sessions
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logout Form -->
+        <form method="post" action="{% url 'account_logout' %}" class="space-y-4">
+          {% csrf_token %}
+          
+          {% if redirect_field_value %}
+          <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}"/>
+          {% endif %}
+          
+          <!-- Action Buttons -->
+<div class="space-y-3">
+  <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-4 px-6 rounded-2xl shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 relative overflow-hidden group">
+    <span class="relative z-10">
+      <i class="fas fa-sign-out-alt mr-2"></i>
+      Yes, Sign Out
+    </span>
+  </button>
+  
+  <a href="{% url 'home' %}" class="block w-full border-2 border-gray-300 text-gray-700 font-semibold py-3 px-6 rounded-xl hover:border-[#007FFF] hover:text-[#007FFF] transition-all duration-300">
+    <i class="fas fa-times mr-2"></i>
+    Cancel & Stay Signed In
+  </a>
+</div>
+        </form>
+
+        <!-- Quick Actions -->
+        <div class="mt-8 pt-6 border-t border-gray-200">
+          <p class="text-gray-500 text-sm mb-4">Quick Actions</p>
+          <div class="grid grid-cols-2 gap-3">
+            {% if user.is_authenticated %}
+            <a href="{% url 'account_email' %}" class="bg-gray-100 text-gray-700 font-medium py-2 px-3 rounded-lg hover:bg-gray-200 transition-all duration-300 text-center text-xs">
+              <i class="fas fa-envelope mr-1"></i>
+              Email
+            </a>
+            <a href="{% url 'account_change_password' %}" class="bg-gray-100 text-gray-700 font-medium py-2 px-3 rounded-lg hover:bg-gray-200 transition-all duration-300 text-center text-xs">
+              <i class="fas fa-key mr-1"></i>
+              Password
+            </a>
+            {% else %}
+            <a href="{% url 'account_login' %}" class="bg-gray-100 text-gray-700 font-medium py-2 px-3 rounded-lg hover:bg-gray-200 transition-all duration-300 text-center text-xs">
+              <i class="fas fa-sign-in-alt mr-1"></i>
+              Sign In
+            </a>
+            <a href="{% url 'account_signup' %}" class="bg-gray-100 text-gray-700 font-medium py-2 px-3 rounded-lg hover:bg-gray-200 transition-all duration-300 text-center text-xs">
+              <i class="fas fa-user-plus mr-1"></i>
+              Sign Up
+            </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Support -->
+        <div class="mt-6 text-center">
+          <p class="text-gray-500 text-xs">
+            Need help? 
+            <a href="mailto:support@scrapapply.com" class="text-[#007FFF] hover:text-[#01FF01] font-semibold transition-colors">
+              Contact Support
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const logoutButton = document.querySelector('button[type="submit"]');
+    const form = document.querySelector('form');
+    
+    if (logoutButton && form) {
+      form.addEventListener('submit', function() {
+        logoutButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Signing Out...';
+        logoutButton.disabled = true;
+      });
+    }
+    
+    // Add some interactive effects
+    const card = document.querySelector('.logout-card');
+    
+    if (card) {
+      card.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-2px)';
+      });
+      
+      card.addEventListener('mouseleave', function() {
+        this.style.transform = 'translateY(0)';
+      });
+    }
+  });
+</script>
+{% endblock %}
+
+
+<!-- Override sections -->
+
+<!-- trusted section -->
+{% block trusted_section %}
+{% endblock %}
+
+<!-- CTA section -->
+{% block cta_section %}
+{% endblock %}
+
+<!-- Footer -->
+{% block footer %}
+{% endblock %}
