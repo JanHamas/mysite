@@ -43,7 +43,6 @@ class ScheduleManager:
         """Create daily schedule for multiple times"""
         tasks = []
 
-        
         for time in scraper_schedule.run_times:
             hour, minute = time.split(':')
             

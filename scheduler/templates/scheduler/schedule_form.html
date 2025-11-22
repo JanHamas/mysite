@@ -366,7 +366,35 @@
         </div>
 
     </div>
-    <button type="submit" class="bg-white w-full">Set Schedule</button>
+
+    <!-- Schedule toggle button -->
+    <div class="w-100 mt-10 bg-white">
+        <div class="flex items-center justify-between mb-4">
+            <span class="text-sm font-medium text-gray-700">Schedule Automation</span>
+            
+            <!-- Toggle Button - Now enabled by default -->
+            <button 
+                type="button"
+                id="toggleBtn" 
+                class="relative inline-flex h-6 w-11 items-center rounded-full bg-blue-600 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                role="switch"
+                aria-checked="true"
+            >
+                <span 
+                    id="toggleCircle" 
+                    class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-200 translate-x-6"
+                ></span>
+            </button>
+        </div>
+        
+        <!-- Hidden input to send to Django - now true by default -->
+        <input type="hidden" name="schedule_enabled" id="scheduleEnabled" value="true">
+        
+        <!-- Status Text - now showing Enabled -->
+        <p id="statusText" class="text-xs text-blue-600 mb-4">Enabled</p>
+        
+    </div>
+    <button type="submit" class="bg-white mt-10 w-full">Set Schedule</button>
 </form>
 
 
@@ -374,6 +402,8 @@
 
 
 </body>
+
+<!-- Schedule time selection -->
 <script>
 // this js only for whole time selection section.
 document.addEventListener('DOMContentLoaded', function() {
@@ -526,6 +556,60 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
  
+});
+</script>
+
+ <!-- Schedule toggle button - Default ENABLED -->
+<script>
+    
+const toggleBtn = document.getElementById('toggleBtn');
+const toggleCircle = document.getElementById('toggleCircle');
+const statusText = document.getElementById('statusText');
+const scheduleEnabled = document.getElementById('scheduleEnabled');
+let isEnabled = true; // Changed to true for default enabled state
+
+// Set initial enabled state on page load
+function initializeToggle() {
+    toggleBtn.classList.remove('bg-gray-300');
+    toggleBtn.classList.add('bg-blue-600');
+    toggleCircle.classList.remove('translate-x-1');
+    toggleCircle.classList.add('translate-x-6');
+    toggleBtn.setAttribute('aria-checked', 'true');
+    statusText.textContent = 'Enabled';
+    statusText.classList.remove('text-gray-500');
+    statusText.classList.add('text-blue-600');
+    scheduleEnabled.value = 'true';
+}
+
+// Initialize on page load
+initializeToggle();
+
+toggleBtn.addEventListener('click', function() {
+    isEnabled = !isEnabled;
+    
+    if (isEnabled) {
+        toggleBtn.classList.remove('bg-gray-300');
+        toggleBtn.classList.add('bg-blue-600');
+        toggleCircle.classList.remove('translate-x-1');
+        toggleCircle.classList.add('translate-x-6');
+        toggleBtn.setAttribute('aria-checked', 'true');
+        statusText.textContent = 'Enabled';
+        statusText.classList.remove('text-gray-500');
+        statusText.classList.add('text-blue-600');
+        scheduleEnabled.value = 'true';
+    } else {
+        toggleBtn.classList.remove('bg-blue-600');
+        toggleBtn.classList.add('bg-gray-300');
+        toggleCircle.classList.remove('translate-x-6');
+        toggleCircle.classList.add('translate-x-1');
+        toggleBtn.setAttribute('aria-checked', 'false');
+        statusText.textContent = 'Disabled';
+        statusText.classList.remove('text-blue-600');
+        statusText.classList.add('text-gray-500');
+        scheduleEnabled.value = 'false';
+    }
+    
+    console.log('Schedule is now:', isEnabled ? 'Enabled' : 'Disabled');
 });
 </script>
 

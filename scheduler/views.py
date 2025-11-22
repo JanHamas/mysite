@@ -31,6 +31,9 @@ def create_schedule(request):
     try:
         # Get form data
         schedule_type = request.POST.get('time_schedule')
+        # Get toggle schedule value
+        schedule_enabled = request.POST.get('schedule_enabled', 'false')
+        is_scheduled = schedule_enabled == 'true'
         
         if not schedule_type:
             logger.info("Please select a schedule type")
@@ -42,6 +45,7 @@ def create_schedule(request):
         # Create schedule instance
         schedule = ScraperSchedule(
             name=f"Scraper Schedule - {schedule_type}",
+            is_active = is_scheduled,
             schedule_type=schedule_type,
             run_times=run_times,
         )
